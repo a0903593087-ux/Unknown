@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>霓虹迷宮探險</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --neon-cyan: #00ffff;
+            --neon-magenta: #ff00ff;
+            --neon-yellow: #ffff00;
+            --dark-bg: #0a0a1a;
+            --grid-line: #1a1a3a;
+        }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: linear-gradient(135deg, #050510 0%, #0a0515 50%, #050a15 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: rgba(0, 200, 200, 0.9);
+            overflow-x: hidden;
+            overflow-y: auto;
+            position: relative;
+            padding: 10px;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 200, 200, 0.02) 2px,
+                    rgba(0, 200, 200, 0.02) 4px
+                );
+            pointer-events: none;
+            animation: scanlines 8s linear infinite;
+        }
+
+        @keyframes scanlines {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(20px); }
+        }
+
+        .container {
+            text-align: center;
+            z-index: 1;
+            animation: fadeIn 1s ease-out;
+            width: 100%;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.8rem, 5vw, 2.8rem);
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: clamp(3px, 1vw, 6px);
+            margin-bottom: 5px;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta), var(--neon-yellow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 20px rgba(0, 255, 255, 0.5));
+            animation: titleGlow 3s ease-in-out infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            from { filter: drop-shadow(0 0 20px rgba(0, 255, 255, 0.5)); }
+            to { filter: drop-shadow(0 0 40px rgba(255, 0, 255, 0.8)); }
+        }
+
+        .subtitle {
+            font-size: clamp(0.75rem, 2vw, 0.95rem);
+            color: rgba(0, 255, 255, 0.7);
+            margin-bottom: 15px;
+            letter-spacing: 2px;
+        }
+
+        .game-area {
+            background: rgba(5, 5, 15, 0.9);
+            border: 2px solid rgba(0, 150, 150, 0.6);
+            border-radius: 10px;
+            padding: 10px;
+            box-shadow: 
+                0 0 20px rgba(0, 150, 150, 0.2),
+                inset 0 0 20px rgba(0, 150, 150, 0.05);
+            position: relative;
+            backdrop-filter: blur(10px);
+            width: 100%;
+        }
+
+        .info-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(0.75rem, 2vw, 1rem);
+        }
+
+        .info-item {
+            padding: 6px 10px;
+            background: rgba(150, 0, 150, 0.1);
+            border: 1px solid rgba(150, 0, 150, 0.5);
+            border-radius: 5px;
+            box-shadow: 0 0 8px rgba(150, 0, 150, 0.2);
+            color: rgba(0, 200, 200, 0.9);
+            white-space: nowrap;
+        }
+
+        .info-item span {
+            color: rgba(180, 180, 0, 0.9);
+            font-weight: 700;
+        }
+
+        .quantum-hint {
+            background: rgba(100, 0, 150, 0.15);
+            border-color: rgba(100, 0, 150, 0.6);
+            box-shadow: 0 0 8px rgba(100, 0, 150, 0.3);
+            animation: quantumPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes quantumPulse {
+            0%, 100% { opacity: 0.8; }
+            50% { opacity: 1; box-shadow: 0 0 12px rgba(100, 0, 150, 0.5); }
+        }
+
+        .laplace-hint {
+            background: rgba(0, 100, 150, 0.15);
+            border-color: rgba(100, 200, 255, 0.6);
+            box-shadow: 0 0 8px rgba(100, 200, 255, 0.3);
+        }
+
+        .answer-hint {
+            background: rgba(150, 120, 0, 0.15);
+            border-color: rgba(255, 215, 0, 0.6);
+            box-shadow: 0 0 8px rgba(255, 215, 0, 0.3);
+        }
+
+        .skeptic-hint {
+            background: rgba(150, 0, 0, 0.15);
+            border-color: rgba(220, 20, 20, 0.6);
+            box-shadow: 0 0 8px rgba(220, 20, 20, 0.3);
+            animation: skepticPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes skepticPulse {
+            0%, 100% { opacity: 0.8; }
+            50% { opacity: 1; box-shadow: 0 0 12px rgba(220, 20, 20, 0.5); }
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border: 2px solid rgba(150, 0, 150, 0.5);
+            border-radius: 5px;
+            box-shadow: 
+                0 0 15px rgba(150, 0, 150, 0.3),
+                inset 0 0 15px rgba(150, 0, 150, 0.05);
+            background: #000000;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .controls {
+            margin-top: 10px;
+            font-size: clamp(0.7rem, 2vw, 0.9rem);
+            color: rgba(0, 150, 150, 0.6);
+            letter-spacing: 1px;
+            line-height: 1.6;
+        }
+
+        .controls span {
+            display: inline-block;
+            padding: 3px 8px;
+            margin: 2px 3px;
+            background: rgba(0, 150, 150, 0.1);
+            border: 1px solid rgba(0, 150, 150, 0.4);
+            border-radius: 3px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+        }
+
+        button {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(0.8rem, 2vw, 0.95rem);
+            padding: 10px 20px;
+            margin-top: 10px;
+            background: linear-gradient(135deg, rgba(0, 150, 150, 0.15), rgba(150, 0, 150, 0.15));
+            color: rgba(0, 200, 200, 0.9);
+            border: 2px solid rgba(0, 150, 150, 0.5);
+            border-radius: 5px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(0, 150, 150, 0.2);
+            width: 100%;
+            max-width: 250px;
+        }
+
+        button:hover {
+            background: linear-gradient(135deg, rgba(0, 150, 150, 0.25), rgba(150, 0, 150, 0.25));
+            box-shadow: 0 0 25px rgba(0, 150, 150, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .victory-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: rgba(5, 5, 15, 0.95);
+            border: 3px solid rgba(180, 180, 0, 0.8);
+            border-radius: 15px;
+            padding: clamp(20px, 5vw, 40px) clamp(30px, 8vw, 60px);
+            text-align: center;
+            z-index: 1000;
+            box-shadow: 0 0 40px rgba(180, 180, 0, 0.4);
+            animation: victoryPop 0.5s ease-out forwards;
+            max-width: 90%;
+            width: auto;
+        }
+
+        @keyframes victoryPop {
+            0% { transform: translate(-50%, -50%) scale(0) rotate(0deg); }
+            50% { transform: translate(-50%, -50%) scale(1.1) rotate(5deg); }
+            100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+        }
+
+        .victory-message h2 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+            color: rgba(200, 200, 0, 0.9);
+            text-shadow: 0 0 15px rgba(200, 200, 0, 0.6);
+            margin-bottom: 15px;
+        }
+
+        .victory-message p {
+            font-size: clamp(1rem, 3vw, 1.3rem);
+            color: rgba(0, 200, 200, 0.9);
+            margin-bottom: 10px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .mirror-mode-indicator {
+            background: rgba(0, 150, 200, 0.15) !important;
+            border-color: rgba(100, 200, 255, 0.7) !important;
+            box-shadow: 0 0 10px rgba(100, 200, 255, 0.4) !important;
+            animation: mirrorGlow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes mirrorGlow {
+            from { 
+                box-shadow: 0 0 10px rgba(100, 200, 255, 0.4) !important;
+                border-color: rgba(100, 200, 255, 0.7) !important;
+            }
+            to { 
+                box-shadow: 0 0 15px rgba(100, 200, 255, 0.6) !important;
+                border-color: rgba(100, 200, 255, 0.9) !important;
+            }
+        }
+
+        /* 響應式媒體查詢 */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8rem;
+                letter-spacing: 3px;
+            }
+            
+            .subtitle {
+                font-size: 0.8rem;
+            }
+            
+            .game-area {
+                padding: 8px;
+            }
+            
+            .info-bar {
+                font-size: 0.75rem;
+                gap: 6px;
+            }
+            
+            .info-item {
+                padding: 5px 8px;
+            }
+            
+            .controls {
+                font-size: 0.75rem;
+            }
+            
+            button {
+                font-size: 0.85rem;
+                padding: 8px 16px;
+                letter-spacing: 1px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            body {
+                padding: 5px;
+            }
+            
+            h1 {
+                font-size: 1.5rem;
+                letter-spacing: 2px;
+            }
+            
+            .subtitle {
+                font-size: 0.7rem;
+                margin-bottom: 10px;
+            }
+            
+            .game-area {
+                padding: 5px;
+            }
+            
+            .info-item {
+                padding: 4px 6px;
+                font-size: 0.7rem;
+            }
+            
+            .controls {
+                font-size: 0.65rem;
+                letter-spacing: 0;
+            }
+            
+            .controls span {
+                padding: 2px 6px;
+                margin: 1px 2px;
+            }
+            
+            button {
+                font-size: 0.75rem;
+                padding: 8px 12px;
+            }
+            
+            .victory-message {
+                padding: 20px 30px;
+            }
+            
+            .victory-message h2 {
+                font-size: 1.5rem;
+            }
+            
+            .victory-message p {
+                font-size: 1rem;
+            }
+        }
+        
+        /* 橫向模式優化 */
+        @media (max-height: 600px) and (orientation: landscape) {
+            .container {
+                margin: 10px auto;
+            }
+            
+            h1 {
+                font-size: 1.5rem;
+                margin-bottom: 3px;
+            }
+            
+            .subtitle {
+                font-size: 0.7rem;
+                margin-bottom: 8px;
+            }
+            
+            .info-bar {
+                margin-bottom: 6px;
+            }
+            
+            .controls {
+                margin-top: 6px;
+            }
+            
+            button {
+                margin-top: 6px;
+                padding: 6px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 id="mainTitle">The Maze</h1>
+        <p class="subtitle">Directional Vision Explorer</p>
+        
+        <div class="game-area">
+            <div class="info-bar">
+                <div class="info-item">移動: <span id="moves">0</span></div>
+                <div class="info-item">時間: <span id="time">0</span>s</div>
+                <div id="mirrorModeIndicator" class="info-item mirror-mode-indicator hidden">🪞 明鏡</div>
+            </div>
+            
+            <canvas id="mazeCanvas" width="640" height="640"></canvas>
+            
+            <div class="controls">
+                移動: <span>W</span> <span>A</span> <span>S</span> <span>D</span> | 
+                拾取: <span>↓</span> | 
+                明鏡模式: <span>F</span>
+            </div>
+            
+            <button id="newMazeBtn">生成新迷宮</button>
+        </div>
+    </div>
+
+    <div id="victoryMessage" class="victory-message hidden">
+        <h2>✨ 成功脫出！✨</h2>
+        <p>移動次數: <span id="finalMoves"></span></p>
+        <p>用時: <span id="finalTime"></span> 秒</p>
+        <button id="playAgainBtn">再玩一次</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('mazeCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 遊戲設定
+        const MAZE_SIZE = 16; // 16x16 迷宮
+        let CELL_SIZE = 32; // 初始值，會被更新
+        let FORWARD_VIEW_RANGE = 4; // 朝向方向的視野範圍（會隨拾取答案增加）
+        const SIDE_VIEW_RANGE = 1; // 側面和後方的視野範圍
+        const MIN_PATH_RATIO = 0.6; // 最小路徑佔比60%
+        const MAX_CORRIDOR_LENGTH = 10; // 最大走道長度
+        const ANSWER_COUNT = 4; // 答案道具數量
+        const SKEPTIC_MOVE_INTERVAL = 2000; // 懷疑論正常移動間隔(2秒)
+        const SKEPTIC_MIRROR_INTERVAL = 500; // 明鏡模式下移動間隔(0.5秒)
+        const SKEPTIC_FINAL_INTERVAL = 200; // 最後答案加速間隔(0.2秒)
+        const FINAL_ANSWER_BOOST_DURATION = 10000; // 最後答案加速持續時間(10秒)
+        
+        // 響應式設置canvas大小
+        function resizeCanvas() {
+            const container = document.querySelector('.game-area');
+            if (!container) return;
+            
+            const maxSize = Math.min(container.clientWidth - 20, 640, window.innerHeight - 300);
+            canvas.width = maxSize;
+            canvas.height = maxSize;
+            
+            // 更新CELL_SIZE
+            CELL_SIZE = canvas.width / MAZE_SIZE;
+            
+            // 如果遊戲已經開始，重新繪製
+            if (maze && maze.length > 0) {
+                requestAnimationFrame(drawMaze);
+            }
+        }
+        
+        // 初始設置
+        window.addEventListener('resize', resizeCanvas);
+        // 延遲執行以確保DOM完全載入
+        setTimeout(resizeCanvas, 100);
+        
+        // 迷宮數據
+        let maze = [];
+        let player = { x: 0, y: 0, facing: 0 }; // facing: 0=上, 1=右, 2=下, 3=左
+        let moves = 0;
+        let startTime = null;
+        let timerInterval = null;
+        let exploredCells = new Set(); // 記錄已探索的格子
+        
+        // 答案道具系統（替代原本的終點）
+        let answers = []; // 答案道具位置陣列 [{x, y}]
+        
+        // 懷疑論敵人系統
+        let skeptics = []; // 敵人位置陣列 [{x, y}]
+        let skepticMoveIntervals = []; // 每個敵人的移動定時器
+        let finalAnswerBoostActive = false; // 最後答案加速是否啟動
+        let finalAnswerBoostTimeout = null; // 最後答案加速的計時器
+        
+        // 拉普拉斯之眼道具系統
+        let laplaceEyes = []; // 道具位置陣列 [{x, y}]
+        let destinyEffect = false; // 命運效果狀態
+        let destinyEndTime = null; // 命運效果結束時間
+        let knowledgeBurdenEffect = false; // 知識之重效果狀態
+        let knowledgeBurdenEndTime = null; // 知識之重效果結束時間
+        let laplaceSpawnInterval = null; // 道具生成定時器
+        
+        // 明鏡模式
+        let mirrorMode = false; // 明鏡模式狀態
+        
+        // 方向常量
+        const DIRECTIONS = {
+            UP: { x: 0, y: -1 },
+            DOWN: { x: 0, y: 1 },
+            LEFT: { x: -1, y: 0 },
+            RIGHT: { x: 1, y: 0 }
+        };
+        
+        // 明鏡模式切換
+        function toggleMirrorMode() {
+            mirrorMode = !mirrorMode;
+            const indicator = document.getElementById('mirrorModeIndicator');
+            
+            if (mirrorMode) {
+                indicator.classList.remove('hidden');
+            } else {
+                indicator.classList.add('hidden');
+            }
+            
+            // 更新所有懷疑論的移動速度
+            if (skeptics.length > 0) {
+                updateAllSkepticIntervals();
+            }
+            
+            drawMaze();
+        }
+        
+        // 維吉尼亞加密相關
+        const ORIGINAL_TITLE = "The Maze";
+        
+        function vigenereCipher(text, key) {
+            let result = '';
+            let keyIndex = 0;
+            
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                
+                if (char.match(/[a-zA-Z]/)) {
+                    const isUpper = char === char.toUpperCase();
+                    const base = isUpper ? 65 : 97;
+                    const charCode = char.charCodeAt(0) - base;
+                    const keyChar = key[keyIndex % key.length].toUpperCase();
+                    const keyCode = keyChar.charCodeAt(0) - 65;
+                    const encryptedCode = (charCode + keyCode) % 26;
+                    result += String.fromCharCode(encryptedCode + base);
+                    keyIndex++;
+                } else {
+                    result += char;
+                }
+            }
+            
+            return result;
+        }
+        
+        function randomKey(length) {
+            let key = '';
+            for (let i = 0; i < length; i++) {
+                key += String.fromCharCode(65 + Math.floor(Math.random() * 26));
+            }
+            return key;
+        }
+        
+        // 標題加密動畫
+        function animateTitle() {
+            const titleElement = document.getElementById('mainTitle');
+            const key = randomKey(ORIGINAL_TITLE.replace(/\s/g, '').length);
+            const encrypted = vigenereCipher(ORIGINAL_TITLE, key);
+            titleElement.textContent = encrypted;
+        }
+        
+        // 每50毫秒更新標題
+        setInterval(animateTitle, 50);
+        
+        // 答案道具系統
+        function initAnswers() {
+            answers = [];
+            // 初始生成4個答案道具
+            for (let i = 0; i < ANSWER_COUNT; i++) {
+                spawnAnswer();
+            }
+        }
+        
+        function spawnAnswer() {
+            let attempts = 0;
+            const maxAttempts = 100;
+            
+            while (attempts < maxAttempts) {
+                const x = Math.floor(Math.random() * MAZE_SIZE);
+                const y = Math.floor(Math.random() * MAZE_SIZE);
+                
+                // 不能在玩家初始位置的10x10範圍內生成
+                const centerX = MAZE_SIZE / 2;
+                const centerY = MAZE_SIZE / 2;
+                if (Math.abs(x - centerX) < 5 && Math.abs(y - centerY) < 5) {
+                    attempts++;
+                    continue;
+                }
+                
+                // 不能在已有答案的位置生成
+                if (answers.some(ans => ans.x === x && ans.y === y)) {
+                    attempts++;
+                    continue;
+                }
+                
+                // 不能在已有拉普拉斯之眼的位置生成
+                if (laplaceEyes.some(eye => eye.x === x && eye.y === y)) {
+                    attempts++;
+                    continue;
+                }
+                
+                answers.push({ x, y });
+                return;
+            }
+        }
+        
+        function checkAnswerPickup() {
+            const index = answers.findIndex(ans => ans.x === player.x && ans.y === player.y);
+            if (index !== -1) {
+                // 移除答案
+                answers.splice(index, 1);
+                
+                // 增加視野範圍
+                FORWARD_VIEW_RANGE += 1;
+                
+                // 檢查是否只剩一個答案
+                if (answers.length === 1) {
+                    // 啟動最後答案加速模式
+                    activateFinalAnswerBoost();
+                }
+                
+                // 生成懷疑論敵人
+                spawnSkeptic();
+                
+                // 檢查勝利條件
+                if (answers.length === 0) {
+                    victory();
+                }
+                
+                drawMaze();
+            }
+        }
+        
+        // 啟動最後答案加速模式
+        function activateFinalAnswerBoost() {
+            // 如果已經在加速中，先清除舊的計時器
+            if (finalAnswerBoostTimeout) {
+                clearTimeout(finalAnswerBoostTimeout);
+            }
+            
+            finalAnswerBoostActive = true;
+            
+            // 更新所有懷疑論的移動間隔為0.2秒
+            updateAllSkepticIntervals();
+            
+            // 10秒後恢復正常速度
+            finalAnswerBoostTimeout = setTimeout(() => {
+                finalAnswerBoostActive = false;
+                // 恢復到當前狀態應有的速度（明鏡模式0.5秒或正常2秒）
+                updateAllSkepticIntervals();
+            }, FINAL_ANSWER_BOOST_DURATION);
+        }
+        
+        // 取消最後答案加速
+        function cancelFinalAnswerBoost() {
+            if (finalAnswerBoostTimeout) {
+                clearTimeout(finalAnswerBoostTimeout);
+                finalAnswerBoostTimeout = null;
+            }
+            finalAnswerBoostActive = false;
+        }
+        
+        // 懷疑論敵人系統
+        // 獲取當前應該使用的移動間隔
+        function getCurrentSkepticInterval() {
+            if (finalAnswerBoostActive) {
+                return SKEPTIC_FINAL_INTERVAL; // 最後答案加速：0.2秒
+            } else if (mirrorMode) {
+                return SKEPTIC_MIRROR_INTERVAL; // 明鏡模式：0.5秒
+            } else {
+                return SKEPTIC_MOVE_INTERVAL; // 正常：2秒
+            }
+        }
+        
+        function spawnSkeptic() {
+            // 在場地中央2x2範圍內隨機選擇一格
+            const centerX = Math.floor(MAZE_SIZE / 2);
+            const centerY = Math.floor(MAZE_SIZE / 2);
+            
+            const positions = [
+                { x: centerX - 1, y: centerY - 1 },
+                { x: centerX, y: centerY - 1 },
+                { x: centerX - 1, y: centerY },
+                { x: centerX, y: centerY }
+            ];
+            
+            // 過濾掉已有敵人或玩家的位置
+            const availablePositions = positions.filter(pos => 
+                !skeptics.some(s => s.x === pos.x && s.y === pos.y) &&
+                !(player.x === pos.x && player.y === pos.y)
+            );
+            
+            if (availablePositions.length > 0) {
+                const pos = availablePositions[Math.floor(Math.random() * availablePositions.length)];
+                const skeptic = { 
+                    x: pos.x, 
+                    y: pos.y,
+                    path: [], // 記錄當前使用的路徑
+                    intervalId: null // 記錄該懷疑論的定時器ID
+                };
+                skeptics.push(skeptic);
+                
+                // 為這個敵人設置移動定時器，使用當前狀態的間隔
+                const interval = getCurrentSkepticInterval();
+                skeptic.intervalId = setInterval(() => {
+                    moveSkeptic(skeptic);
+                }, interval);
+                
+                skepticMoveIntervals.push(skeptic.intervalId);
+            }
+        }
+        
+        // 重置所有懷疑論的移動間隔
+        function updateAllSkepticIntervals() {
+            const newInterval = getCurrentSkepticInterval();
+            
+            // 清除所有現有的定時器
+            for (const skeptic of skeptics) {
+                if (skeptic.intervalId) {
+                    clearInterval(skeptic.intervalId);
+                }
+            }
+            skepticMoveIntervals = [];
+            
+            // 為每個懷疑論設置新的定時器
+            for (const skeptic of skeptics) {
+                skeptic.intervalId = setInterval(() => {
+                    moveSkeptic(skeptic);
+                }, newInterval);
+                skepticMoveIntervals.push(skeptic.intervalId);
+            }
+        }
+        
+        // 計算兩條路徑的重疊率
+        function calculatePathOverlap(path1, path2) {
+            if (!path1 || !path2 || path1.length === 0 || path2.length === 0) {
+                return 0;
+            }
+            
+            const path1Set = new Set(path1.map(p => `${p.x},${p.y}`));
+            const path2Set = new Set(path2.map(p => `${p.x},${p.y}`));
+            
+            let overlapCount = 0;
+            path1Set.forEach(cell => {
+                if (path2Set.has(cell)) {
+                    overlapCount++;
+                }
+            });
+            
+            const maxLength = Math.max(path1.length, path2.length);
+            return overlapCount / maxLength;
+        }
+        
+        // 尋找所有可能的路徑（BFS的多路徑版本）- 優化版
+        function findAlternativePaths(startX, startY, endX, endY, maxPaths = 3) {
+            const paths = [];
+            const visited = new Set();
+            const queue = [[{ x: startX, y: startY, path: [{ x: startX, y: startY }] }]];
+            
+            let shortestLength = Infinity;
+            let iterations = 0;
+            const MAX_ITERATIONS = 1000; // 防止無限循環
+            const MAX_PATH_LENGTH = 30; // 防止路徑過長
+            
+            while (queue.length > 0 && paths.length < maxPaths && iterations < MAX_ITERATIONS) {
+                iterations++;
+                
+                const currentLevel = queue.shift();
+                const nextLevel = [];
+                
+                // 限制每層的狀態數量
+                if (currentLevel.length > 50) {
+                    // 如果當前層太大，只處理前50個
+                    currentLevel.splice(50);
+                }
+                
+                for (const state of currentLevel) {
+                    const { x, y, path } = state;
+                    
+                    // 如果路徑已經太長，跳過
+                    if (path.length > shortestLength + 3 || path.length > MAX_PATH_LENGTH) {
+                        continue;
+                    }
+                    
+                    // 到達終點
+                    if (x === endX && y === endY) {
+                        paths.push(path);
+                        shortestLength = Math.min(shortestLength, path.length);
+                        continue;
+                    }
+                    
+                    const cell = maze[y][x];
+                    if (!cell) continue; // 安全檢查
+                    
+                    const neighbors = [];
+                    
+                    if (!cell.top && y > 0) neighbors.push({ x, y: y - 1 });
+                    if (!cell.bottom && y < MAZE_SIZE - 1) neighbors.push({ x, y: y + 1 });
+                    if (!cell.left && x > 0) neighbors.push({ x: x - 1, y });
+                    if (!cell.right && x < MAZE_SIZE - 1) neighbors.push({ x: x + 1, y });
+                    
+                    for (const next of neighbors) {
+                        // 簡化的訪問檢查 - 只檢查位置，不檢查完整路徑
+                        const key = `${next.x},${next.y},${path.length}`;
+                        
+                        if (!visited.has(key)) {
+                            visited.add(key);
+                            nextLevel.push({
+                                x: next.x,
+                                y: next.y,
+                                path: [...path, next]
+                            });
+                        }
+                    }
+                }
+                
+                if (nextLevel.length > 0) {
+                    queue.push(nextLevel);
+                }
+            }
+            
+            return paths;
+        }
+        
+        // 選擇最佳路徑（避免與其他懷疑論重疊）
+        function selectBestPath(skeptic, targetX, targetY) {
+            try {
+                // 先找到多條可能的路徑
+                const alternativePaths = findAlternativePaths(skeptic.x, skeptic.y, targetX, targetY);
+                
+                if (!alternativePaths || alternativePaths.length === 0) {
+                    // 如果沒有找到路徑，使用原來的BFS
+                    return findPath(skeptic.x, skeptic.y, targetX, targetY);
+                }
+                
+                // 如果只有一個懷疑論，直接使用最短路徑
+                if (skeptics.length <= 1) {
+                    return alternativePaths[0];
+                }
+                
+                // 評估每條路徑與其他懷疑論路徑的重疊度
+                let bestPath = alternativePaths[0];
+                let lowestOverlap = 1.0;
+                
+                for (const path of alternativePaths) {
+                    if (!path || path.length === 0) continue;
+                    
+                    let maxOverlap = 0;
+                    
+                    // 檢查與其他懷疑論的路徑重疊
+                    for (const otherSkeptic of skeptics) {
+                        if (otherSkeptic === skeptic) continue;
+                        if (!otherSkeptic.path || otherSkeptic.path.length === 0) continue;
+                        
+                        const overlap = calculatePathOverlap(path, otherSkeptic.path);
+                        maxOverlap = Math.max(maxOverlap, overlap);
+                    }
+                    
+                    // 如果重疊率低於當前最低，選擇這條路徑
+                    if (maxOverlap < lowestOverlap) {
+                        lowestOverlap = maxOverlap;
+                        bestPath = path;
+                        
+                        // 如果找到重疊率低於80%的路徑，就使用它
+                        if (lowestOverlap < 0.8) {
+                            break;
+                        }
+                    }
+                }
+                
+                return bestPath;
+            } catch (error) {
+                // 如果出錯，降級使用簡單的BFS
+                console.error('selectBestPath error:', error);
+                return findPath(skeptic.x, skeptic.y, targetX, targetY);
+            }
+        }
+        
+        function moveSkeptic(skeptic) {
+            try {
+                // 明鏡模式下，懷疑論移動不受玩家視野影響
+                if (!mirrorMode) {
+                    // 檢查懷疑論是否在玩家視野內
+                    const visibleCells = calculateVisibleCells();
+                    const skepticKey = `${skeptic.x},${skeptic.y}`;
+                    
+                    // 如果在視野內，暫停移動
+                    if (visibleCells.has(skepticKey)) {
+                        return;
+                    }
+                }
+                
+                // 選擇最佳路徑（避免與其他懷疑論重疊）
+                const path = selectBestPath(skeptic, player.x, player.y);
+                
+                if (path && path.length > 1) {
+                    // 更新懷疑論的路徑記錄
+                    skeptic.path = path;
+                    
+                    // 移動到路徑的下一格
+                    skeptic.x = path[1].x;
+                    skeptic.y = path[1].y;
+                    
+                    // 檢查是否碰到玩家
+                    if (skeptic.x === player.x && skeptic.y === player.y) {
+                        gameOver();
+                        return;
+                    }
+                    
+                    drawMaze();
+                }
+            } catch (error) {
+                console.error('moveSkeptic error:', error);
+                // 錯誤時不移動，等待下一次嘗試
+            }
+        }
+        
+        function stopAllSkeptics() {
+            skepticMoveIntervals.forEach(intervalId => clearInterval(intervalId));
+            skepticMoveIntervals = [];
+            skeptics = [];
+            cancelFinalAnswerBoost(); // 清理加速狀態
+        }
+        
+        function gameOver() {
+            clearInterval(timerInterval);
+            stopQuantumShift();
+            stopLaplaceEyeSpawner();
+            stopAllSkeptics();
+            destinyEffect = false;
+            knowledgeBurdenEffect = false;
+            
+            const finalTime = Math.floor((Date.now() - startTime) / 1000);
+            
+            // 顯示失敗訊息
+            document.getElementById('finalMoves').textContent = moves;
+            document.getElementById('finalTime').textContent = finalTime;
+            document.querySelector('.victory-message h2').textContent = '💀 遭遇懷疑論！';
+            document.getElementById('victoryMessage').classList.remove('hidden');
+        }
+        
+        // 拉普拉斯之眼道具系統
+        function initLaplaceEyes() {
+            laplaceEyes = [];
+            // 初始生成4個道具
+            for (let i = 0; i < 4; i++) {
+                spawnLaplaceEye();
+            }
+        }
+        
+        function spawnLaplaceEye() {
+            let attempts = 0;
+            const maxAttempts = 100;
+            
+            while (attempts < maxAttempts) {
+                const x = Math.floor(Math.random() * MAZE_SIZE);
+                const y = Math.floor(Math.random() * MAZE_SIZE);
+                
+                // 不能在起點、終點或玩家當前位置生成
+                if ((x === 0 && y === 0) || 
+                    (x === MAZE_SIZE - 1 && y === MAZE_SIZE - 1) || 
+                    (x === player.x && y === player.y)) {
+                    attempts++;
+                    continue;
+                }
+                
+                // 不能在已有道具的位置生成
+                if (laplaceEyes.some(eye => eye.x === x && eye.y === y)) {
+                    attempts++;
+                    continue;
+                }
+                
+                // 不能在已有答案的位置生成
+                if (answers.some(ans => ans.x === x && ans.y === y)) {
+                    attempts++;
+                    continue;
+                }
+                
+                // 檢查是否在視野外
+                const visibleCells = calculateVisibleCells();
+                if (!visibleCells.has(`${x},${y}`)) {
+                    laplaceEyes.push({ x, y });
+                    return;
+                }
+                
+                attempts++;
+            }
+        }
+        
+        function checkLaplaceEyePickup() {
+            const index = laplaceEyes.findIndex(eye => eye.x === player.x && eye.y === player.y);
+            if (index !== -1) {
+                // 移除道具
+                laplaceEyes.splice(index, 1);
+                
+                // 如果正在知識之重效果中，拾取道具會直接消除該效果
+                if (knowledgeBurdenEffect) {
+                    knowledgeBurdenEffect = false;
+                    knowledgeBurdenEndTime = null;
+                    // 恢復正常的量子轉變間隔
+                    stopQuantumShift();
+                    startQuantumShift();
+                    drawMaze();
+                    return;
+                }
+                
+                // 否則啟動命運效果
+                activateDestiny();
+            }
+        }
+        
+        function activateDestiny() {
+            destinyEffect = true;
+            destinyEndTime = Date.now() + 4000; // 改為4秒
+            
+            // 4秒後自動結束命運效果並啟動知識之重
+            setTimeout(() => {
+                if (Date.now() >= destinyEndTime) {
+                    destinyEffect = false;
+                    activateKnowledgeBurden();
+                    drawMaze();
+                }
+            }, 4000);
+            
+            drawMaze();
+        }
+        
+        function activateKnowledgeBurden() {
+            knowledgeBurdenEffect = true;
+            knowledgeBurdenEndTime = Date.now() + 10000; // 10秒知識之重
+            
+            // 在知識之重期間，停止當前的量子轉變並設置固定1秒間隔
+            stopQuantumShift();
+            scheduleNextQuantumShift(1000); // 固定1秒
+            
+            // 10秒後自動結束效果
+            setTimeout(() => {
+                if (Date.now() >= knowledgeBurdenEndTime) {
+                    knowledgeBurdenEffect = false;
+                    knowledgeBurdenEndTime = null;
+                    // 恢復正常的量子轉變間隔
+                    stopQuantumShift();
+                    startQuantumShift();
+                    drawMaze();
+                }
+            }, 10000);
+            
+            drawMaze();
+        }
+        
+        function startLaplaceEyeSpawner() {
+            if (laplaceSpawnInterval) {
+                clearInterval(laplaceSpawnInterval);
+            }
+            
+            // 每分鐘檢查並生成
+            laplaceSpawnInterval = setInterval(() => {
+                if (laplaceEyes.length < 2) {
+                    spawnLaplaceEye();
+                    drawMaze();
+                }
+            }, 60000); // 60秒
+        }
+        
+        function stopLaplaceEyeSpawner() {
+            if (laplaceSpawnInterval) {
+                clearInterval(laplaceSpawnInterval);
+                laplaceSpawnInterval = null;
+            }
+        }
+        
+        let quantumInterval = null;
+        let nextQuantumTime = null;
+        let isQuantumProcessing = false;
+        
+        // 使用BFS找到從起點到終點的路徑
+        function findPath(startX, startY, endX, endY) {
+            const visited = new Set();
+            const queue = [{x: startX, y: startY, path: [{x: startX, y: startY}]}];
+            visited.add(`${startX},${startY}`);
+            
+            while (queue.length > 0) {
+                const current = queue.shift();
+                
+                if (current.x === endX && current.y === endY) {
+                    return current.path;
+                }
+                
+                const cell = maze[current.y][current.x];
+                const moves = [
+                    { open: !cell.top, x: current.x, y: current.y - 1 },
+                    { open: !cell.right, x: current.x + 1, y: current.y },
+                    { open: !cell.bottom, x: current.x, y: current.y + 1 },
+                    { open: !cell.left, x: current.x - 1, y: current.y }
+                ];
+                
+                for (const move of moves) {
+                    if (move.open && move.x >= 0 && move.x < MAZE_SIZE && 
+                        move.y >= 0 && move.y < MAZE_SIZE) {
+                        const key = `${move.x},${move.y}`;
+                        if (!visited.has(key)) {
+                            visited.add(key);
+                            queue.push({
+                                x: move.x,
+                                y: move.y,
+                                path: [...current.path, {x: move.x, y: move.y}]
+                            });
+                        }
+                    }
+                }
+            }
+            
+            return null;
+        }
+        
+        // 找到所有死路（只有一個出口的格子）
+        function findDeadEnds() {
+            const deadEnds = [];
+            
+            for (let y = 0; y < MAZE_SIZE; y++) {
+                for (let x = 0; x < MAZE_SIZE; x++) {
+                    // 跳過起點和終點
+                    if ((x === 0 && y === 0) || (x === MAZE_SIZE - 1 && y === MAZE_SIZE - 1)) {
+                        continue;
+                    }
+                    
+                    const cell = maze[y][x];
+                    let openCount = 0;
+                    
+                    if (!cell.top) openCount++;
+                    if (!cell.right) openCount++;
+                    if (!cell.bottom) openCount++;
+                    if (!cell.left) openCount++;
+                    
+                    // 死路只有一個開口
+                    if (openCount === 1) {
+                        deadEnds.push({x, y});
+                    }
+                }
+            }
+            
+            return deadEnds;
+        }
+        
+        // 在路徑上選擇一個位置封閉
+        function blockPathSegment(path, visibleCells) {
+            // 找到路徑中不在視野內的段落
+            const invisibleSegments = [];
+            
+            for (let i = 0; i < path.length - 1; i++) {
+                const current = path[i];
+                const next = path[i + 1];
+                const currentKey = `${current.x},${current.y}`;
+                const nextKey = `${next.x},${next.y}`;
+                
+                // 兩個格子都不在視野中
+                if (!visibleCells.has(currentKey) && !visibleCells.has(nextKey)) {
+                    invisibleSegments.push({from: current, to: next});
+                }
+            }
+            
+            if (invisibleSegments.length === 0) return null;
+            
+            // 隨機選擇一段封閉
+            const segment = invisibleSegments[Math.floor(Math.random() * invisibleSegments.length)];
+            
+            // 找到這兩個格子之間的牆
+            const dx = segment.to.x - segment.from.x;
+            const dy = segment.to.y - segment.from.y;
+            
+            if (dx === 1) {
+                // 向右移動，封閉右牆
+                maze[segment.from.y][segment.from.x].right = true;
+                maze[segment.to.y][segment.to.x].left = true;
+                return {x: segment.from.x, y: segment.from.y, wall: 'right'};
+            } else if (dx === -1) {
+                // 向左移動，封閉左牆
+                maze[segment.from.y][segment.from.x].left = true;
+                maze[segment.to.y][segment.to.x].right = true;
+                return {x: segment.from.x, y: segment.from.y, wall: 'left'};
+            } else if (dy === 1) {
+                // 向下移動，封閉下牆
+                maze[segment.from.y][segment.from.x].bottom = true;
+                maze[segment.to.y][segment.to.x].top = true;
+                return {x: segment.from.x, y: segment.from.y, wall: 'bottom'};
+            } else if (dy === -1) {
+                // 向上移動，封閉上牆
+                maze[segment.from.y][segment.from.x].top = true;
+                maze[segment.to.y][segment.to.x].bottom = true;
+                return {x: segment.from.x, y: segment.from.y, wall: 'top'};
+            }
+            
+            return null;
+        }
+        
+        // 從死路打開通往其他地方的路徑
+        function openDeadEndPath(deadEnd, targetX, targetY, visibleCells) {
+            const deadEndKey = `${deadEnd.x},${deadEnd.y}`;
+            if (visibleCells.has(deadEndKey)) return null;
+            
+            // 嘗試打開通往目標方向的牆
+            const directions = [];
+            
+            if (deadEnd.y > 0 && maze[deadEnd.y][deadEnd.x].top) {
+                directions.push({wall: 'top', x: deadEnd.x, y: deadEnd.y - 1, priority: Math.abs(targetX - deadEnd.x) + Math.abs(targetY - (deadEnd.y - 1))});
+            }
+            if (deadEnd.x < MAZE_SIZE - 1 && maze[deadEnd.y][deadEnd.x].right) {
+                directions.push({wall: 'right', x: deadEnd.x + 1, y: deadEnd.y, priority: Math.abs(targetX - (deadEnd.x + 1)) + Math.abs(targetY - deadEnd.y)});
+            }
+            if (deadEnd.y < MAZE_SIZE - 1 && maze[deadEnd.y][deadEnd.x].bottom) {
+                directions.push({wall: 'bottom', x: deadEnd.x, y: deadEnd.y + 1, priority: Math.abs(targetX - deadEnd.x) + Math.abs(targetY - (deadEnd.y + 1))});
+            }
+            if (deadEnd.x > 0 && maze[deadEnd.y][deadEnd.x].left) {
+                directions.push({wall: 'left', x: deadEnd.x - 1, y: deadEnd.y, priority: Math.abs(targetX - (deadEnd.x - 1)) + Math.abs(targetY - deadEnd.y)});
+            }
+            
+            if (directions.length === 0) return null;
+            
+            // 選擇最接近目標的方向
+            directions.sort((a, b) => a.priority - b.priority);
+            const chosen = directions[0];
+            
+            // 打開這堵牆
+            if (chosen.wall === 'top') {
+                maze[deadEnd.y][deadEnd.x].top = false;
+                maze[chosen.y][chosen.x].bottom = false;
+            } else if (chosen.wall === 'right') {
+                maze[deadEnd.y][deadEnd.x].right = false;
+                maze[chosen.y][chosen.x].left = false;
+            } else if (chosen.wall === 'bottom') {
+                maze[deadEnd.y][deadEnd.x].bottom = false;
+                maze[chosen.y][chosen.x].top = false;
+            } else if (chosen.wall === 'left') {
+                maze[deadEnd.y][deadEnd.x].left = false;
+                maze[chosen.y][chosen.x].right = false;
+            }
+            
+            return {x: deadEnd.x, y: deadEnd.y, wall: chosen.wall};
+        }
+        
+        // 檢查是否存在2x2或更大的房間
+        function hasLargeRoom() {
+            for (let y = 0; y < MAZE_SIZE - 1; y++) {
+                for (let x = 0; x < MAZE_SIZE - 1; x++) {
+                    const cell1 = maze[y][x];
+                    const cell2 = maze[y][x + 1];
+                    const cell3 = maze[y + 1][x];
+                    
+                    if (!cell1.right && !cell1.bottom && 
+                        !cell2.bottom && !cell3.right) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        
+        // 量子隨機：路徑轉換 - 異步優化版本
+        async function quantumShift() {
+            if (isQuantumProcessing) return;
+            isQuantumProcessing = true;
+            
+            // 明鏡模式下使用空的視野集合，允許改變所有牆壁
+            const visibleCells = mirrorMode ? new Set() : calculateVisibleCells();
+            const backup = JSON.parse(JSON.stringify(maze));
+            
+            try {
+                // 1. 找到當前從起點到終點的路徑
+                const currentPath = findPath(0, 0, MAZE_SIZE - 1, MAZE_SIZE - 1);
+                if (!currentPath || currentPath.length < 3) {
+                    throw new Error("無有效路徑");
+                }
+                
+                // 2. 找到所有死路
+                const deadEnds = findDeadEnds();
+                if (deadEnds.length === 0) {
+                    throw new Error("沒有死路可用");
+                }
+                
+                // 3. 嘗試執行路徑轉換
+                let attempts = 0;
+                let success = false;
+                
+                while (attempts < 20 && !success) {
+                    // 備份當前狀態
+                    const attemptBackup = JSON.parse(JSON.stringify(maze));
+                    
+                    // 封閉當前路徑的一段
+                    const blockedSegment = blockPathSegment(currentPath, visibleCells);
+                    if (!blockedSegment) {
+                        maze = attemptBackup;
+                        attempts++;
+                        continue;
+                    }
+                    
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    
+                    // 從一個死路打開新路徑
+                    const randomDeadEnd = deadEnds[Math.floor(Math.random() * deadEnds.length)];
+                    const openedPath = openDeadEndPath(randomDeadEnd, MAZE_SIZE - 1, MAZE_SIZE - 1, visibleCells);
+                    
+                    if (!openedPath) {
+                        maze = attemptBackup;
+                        attempts++;
+                        continue;
+                    }
+                    
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    
+                    // 驗證：確保仍有路徑且沒有大房間
+                    const newPath = findPath(0, 0, MAZE_SIZE - 1, MAZE_SIZE - 1);
+                    if (newPath && !hasLargeRoom()) {
+                        success = true;
+                    } else {
+                        maze = attemptBackup;
+                    }
+                    
+                    attempts++;
+                }
+                
+                if (!success) {
+                    maze = backup;
+                }
+                
+            } catch (error) {
+                maze = backup;
+            }
+            
+            drawMaze();
+            isQuantumProcessing = false;
+            scheduleNextQuantumShift();
+        }
+        
+        // 安排下次量子隨機（1-10秒隨機間隔，或固定間隔）
+        function scheduleNextQuantumShift(fixedDelay = null) {
+            if (quantumInterval) {
+                clearTimeout(quantumInterval);
+            }
+            
+            let delay;
+            if (fixedDelay !== null) {
+                // 如果指定了固定延遲（知識之重效果中）
+                delay = fixedDelay;
+                nextQuantumTime = Date.now() + delay;
+                quantumInterval = setTimeout(() => {
+                    quantumShift();
+                    // 如果仍在知識之重效果中，繼續使用1秒間隔
+                    if (knowledgeBurdenEffect) {
+                        scheduleNextQuantumShift(1000);
+                    }
+                }, delay);
+            } else {
+                // 正常的隨機間隔
+                delay = (Math.random() * 9 + 1) * 1000; // 1-10秒
+                nextQuantumTime = Date.now() + delay;
+                quantumInterval = setTimeout(quantumShift, delay);
+            }
+        }
+        
+        // 啟動量子隨機定時器
+        function startQuantumShift() {
+            scheduleNextQuantumShift();
+        }
+        
+        // 停止量子隨機
+        function stopQuantumShift() {
+            if (quantumInterval) {
+                clearTimeout(quantumInterval);
+                quantumInterval = null;
+                nextQuantumTime = null;
+            }
+        }
+        
+        // 使用深度優先搜索生成完美迷宮，確保路徑複雜度和走道長度限制
+        function generateMaze() {
+            let attempts = 0;
+            let validMaze = false;
+            
+            while (!validMaze && attempts < 10) {
+                // 初始化迷宮 - 所有牆壁
+                maze = Array(MAZE_SIZE).fill(null).map(() => 
+                    Array(MAZE_SIZE).fill(null).map(() => ({
+                        top: true,
+                        right: true,
+                        bottom: true,
+                        left: true,
+                        visited: false
+                    }))
+                );
+                
+                // DFS 生成完美迷宮，確保路徑有足夠轉彎
+                const stack = [];
+                const startX = 0;
+                const startY = 0;
+                
+                maze[startY][startX].visited = true;
+                stack.push({ x: startX, y: startY, lastDir: null, turnCount: 0, straightCount: 0 });
+                
+                while (stack.length > 0) {
+                    const current = stack[stack.length - 1];
+                    const neighbors = getUnvisitedNeighborsWithDirection(current.x, current.y, current.lastDir, current.turnCount, current.straightCount);
+                    
+                    if (neighbors.length > 0) {
+                        // 優先選擇能增加轉彎次數或避免長走道的方向
+                        const next = selectNextWithConstraints(neighbors, current.lastDir, current.turnCount, current.straightCount);
+                        
+                        removeWall(current, next);
+                        maze[next.y][next.x].visited = true;
+                        
+                        // 計算新的轉彎次數和直線計數
+                        const newDir = getDirection(current.x, current.y, next.x, next.y);
+                        const newTurnCount = (current.lastDir !== null && current.lastDir !== newDir) 
+                            ? current.turnCount + 1 
+                            : current.turnCount;
+                        const newStraightCount = (current.lastDir === newDir) 
+                            ? current.straightCount + 1 
+                            : 1;
+                        
+                        stack.push({ x: next.x, y: next.y, lastDir: newDir, turnCount: newTurnCount, straightCount: newStraightCount });
+                    } else {
+                        stack.pop();
+                    }
+                }
+                
+                // 重置visited標記供後續使用
+                for (let y = 0; y < MAZE_SIZE; y++) {
+                    for (let x = 0; x < MAZE_SIZE; x++) {
+                        maze[y][x].visited = false;
+                    }
+                }
+                
+                // 檢查是否有過長的走道
+                validMaze = !hasLongCorridor();
+                attempts++;
+            }
+        }
+        
+        // 檢查是否存在超過限制長度的走道
+        function hasLongCorridor() {
+            for (let y = 0; y < MAZE_SIZE; y++) {
+                for (let x = 0; x < MAZE_SIZE; x++) {
+                    // 檢查水平走道
+                    if (x <= MAZE_SIZE - MAX_CORRIDOR_LENGTH) {
+                        let corridorLength = 0;
+                        let isHorizontalCorridor = true;
+                        
+                        for (let i = 0; i < MAX_CORRIDOR_LENGTH && x + i < MAZE_SIZE; i++) {
+                            const cell = maze[y][x + i];
+                            // 走道必須上下有牆，左右通暢
+                            if (cell.top && cell.bottom && 
+                                (i === 0 || !cell.left) && 
+                                (i === MAX_CORRIDOR_LENGTH - 1 || !cell.right)) {
+                                corridorLength++;
+                            } else {
+                                isHorizontalCorridor = false;
+                                break;
+                            }
+                        }
+                        
+                        if (isHorizontalCorridor && corridorLength >= MAX_CORRIDOR_LENGTH) {
+                            return true;
+                        }
+                    }
+                    
+                    // 檢查垂直走道
+                    if (y <= MAZE_SIZE - MAX_CORRIDOR_LENGTH) {
+                        let corridorLength = 0;
+                        let isVerticalCorridor = true;
+                        
+                        for (let i = 0; i < MAX_CORRIDOR_LENGTH && y + i < MAZE_SIZE; i++) {
+                            const cell = maze[y + i][x];
+                            // 走道必須左右有牆，上下通暢
+                            if (cell.left && cell.right && 
+                                (i === 0 || !cell.top) && 
+                                (i === MAX_CORRIDOR_LENGTH - 1 || !cell.bottom)) {
+                                corridorLength++;
+                            } else {
+                                isVerticalCorridor = false;
+                                break;
+                            }
+                        }
+                        
+                        if (isVerticalCorridor && corridorLength >= MAX_CORRIDOR_LENGTH) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+        
+        function getDirection(fromX, fromY, toX, toY) {
+            if (toX > fromX) return 'right';
+            if (toX < fromX) return 'left';
+            if (toY > fromY) return 'down';
+            if (toY < fromY) return 'up';
+            return null;
+        }
+        
+        function getUnvisitedNeighborsWithDirection(x, y, lastDir, turnCount, straightCount) {
+            const neighbors = [];
+            const dirs = [
+                { x: x, y: y - 1, dir: 'up' },      // 上
+                { x: x + 1, y: y, dir: 'right' },   // 右
+                { x: x, y: y + 1, dir: 'down' },    // 下
+                { x: x - 1, y: y, dir: 'left' }     // 左
+            ];
+            
+            for (const dir of dirs) {
+                if (dir.x >= 0 && dir.x < MAZE_SIZE && 
+                    dir.y >= 0 && dir.y < MAZE_SIZE && 
+                    !maze[dir.y][dir.x].visited) {
+                    neighbors.push({ 
+                        ...dir, 
+                        isTurn: lastDir !== null && lastDir !== dir.dir,
+                        isStraight: lastDir === dir.dir
+                    });
+                }
+            }
+            
+            return neighbors;
+        }
+        
+        function selectNextWithConstraints(neighbors, lastDir, turnCount, straightCount) {
+            // 如果已經走了太長的直線，強制轉彎
+            if (straightCount >= MAX_CORRIDOR_LENGTH - 1) {
+                const turningNeighbors = neighbors.filter(n => n.isTurn);
+                if (turningNeighbors.length > 0) {
+                    return turningNeighbors[Math.floor(Math.random() * turningNeighbors.length)];
+                }
+            }
+            
+            // 如果轉彎次數少於2次，優先選擇轉彎方向
+            if (turnCount < 2) {
+                const turningNeighbors = neighbors.filter(n => n.isTurn);
+                if (turningNeighbors.length > 0 && Math.random() > 0.3) {
+                    return turningNeighbors[Math.floor(Math.random() * turningNeighbors.length)];
+                }
+            }
+            
+            // 否則隨機選擇
+            return neighbors[Math.floor(Math.random() * neighbors.length)];
+        }
+        
+        function calculatePathDensity() {
+            // 完美迷宮不需要計算密度，已經是最優結構
+            return 1.0;
+        }
+        
+        function getUnvisitedNeighbors(x, y) {
+            const neighbors = [];
+            const dirs = [
+                { x: x, y: y - 1 },     // 上
+                { x: x + 1, y: y },     // 右
+                { x: x, y: y + 1 },     // 下
+                { x: x - 1, y: y }      // 左
+            ];
+            
+            for (const dir of dirs) {
+                if (dir.x >= 0 && dir.x < MAZE_SIZE && 
+                    dir.y >= 0 && dir.y < MAZE_SIZE && 
+                    !maze[dir.y][dir.x].visited) {
+                    neighbors.push(dir);
+                }
+            }
+            
+            return neighbors;
+        }
+        
+        function removeWall(current, next) {
+            const dx = next.x - current.x;
+            const dy = next.y - current.y;
+            
+            if (dx === 1) {
+                maze[current.y][current.x].right = false;
+                maze[next.y][next.x].left = false;
+            } else if (dx === -1) {
+                maze[current.y][current.x].left = false;
+                maze[next.y][next.x].right = false;
+            } else if (dy === 1) {
+                maze[current.y][current.x].bottom = false;
+                maze[next.y][next.x].top = false;
+            } else if (dy === -1) {
+                maze[current.y][current.x].top = false;
+                maze[next.y][next.x].bottom = false;
+            }
+        }
+        
+        function drawMaze() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 繪製完全黑暗的背景
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 計算可見格子（使用射線追蹤）
+            const visibleCells = calculateVisibleCells();
+            
+            // 不再持久化探索記錄，只使用當前視野
+            // exploredCells 變數保留但不再用於繪製
+            
+            // 繪製迷宮格子和牆壁 - 只繪製當前視野內的格子
+            for (let y = 0; y < MAZE_SIZE; y++) {
+                for (let x = 0; x < MAZE_SIZE; x++) {
+                    const cellKey = `${x},${y}`;
+                    const isVisible = visibleCells.has(cellKey);
+                    
+                    // 只繪製當前視野內的格子
+                    if (isVisible) {
+                        const cell = maze[y][x];
+                        const px = x * CELL_SIZE;
+                        const py = y * CELL_SIZE;
+                        
+                        // 繪製地板
+                        ctx.fillStyle = 'rgba(5, 5, 15, 0.8)';
+                        ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
+                        
+                        // 繪製牆壁
+                        ctx.strokeStyle = 'rgba(0, 150, 150, 0.9)';
+                        ctx.lineWidth = 2;
+                        ctx.shadowColor = 'rgba(0, 150, 150, 0.4)';
+                        ctx.shadowBlur = 6;
+                        
+                        ctx.beginPath();
+                        if (cell.top) {
+                            ctx.moveTo(px, py);
+                            ctx.lineTo(px + CELL_SIZE, py);
+                        }
+                        if (cell.right) {
+                            ctx.moveTo(px + CELL_SIZE, py);
+                            ctx.lineTo(px + CELL_SIZE, py + CELL_SIZE);
+                        }
+                        if (cell.bottom) {
+                            ctx.moveTo(px, py + CELL_SIZE);
+                            ctx.lineTo(px + CELL_SIZE, py + CELL_SIZE);
+                        }
+                        if (cell.left) {
+                            ctx.moveTo(px, py);
+                            ctx.lineTo(px, py + CELL_SIZE);
+                        }
+                        ctx.stroke();
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+            
+            // 繪製答案道具（只在可見時）
+            for (const answer of answers) {
+                const answerKey = `${answer.x},${answer.y}`;
+                if (visibleCells.has(answerKey)) {
+                    const answerX = answer.x * CELL_SIZE + CELL_SIZE / 2;
+                    const answerY = answer.y * CELL_SIZE + CELL_SIZE / 2;
+                    
+                    // 繪製金色光芒的答案
+                    ctx.shadowColor = 'rgba(255, 215, 0, 0.8)';
+                    ctx.shadowBlur = 15;
+                    ctx.fillStyle = 'rgba(255, 215, 0, 0.95)';
+                    ctx.beginPath();
+                    ctx.arc(answerX, answerY, CELL_SIZE / 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 外圈光環
+                    ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(answerX, answerY, CELL_SIZE / 2.2, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                }
+            }
+            
+            // 繪製懷疑論敵人（只在可見時）
+            for (const skeptic of skeptics) {
+                const skepticKey = `${skeptic.x},${skeptic.y}`;
+                if (visibleCells.has(skepticKey)) {
+                    const skepticX = skeptic.x * CELL_SIZE + CELL_SIZE / 2;
+                    const skepticY = skeptic.y * CELL_SIZE + CELL_SIZE / 2;
+                    
+                    // 繪製紅色威脅的懷疑論
+                    ctx.shadowColor = 'rgba(220, 20, 20, 0.9)';
+                    ctx.shadowBlur = 18;
+                    ctx.fillStyle = 'rgba(220, 20, 20, 0.95)';
+                    ctx.beginPath();
+                    ctx.arc(skepticX, skepticY, CELL_SIZE / 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 脈動效果
+                    ctx.strokeStyle = 'rgba(220, 20, 20, 0.6)';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(skepticX, skepticY, CELL_SIZE / 2.3, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                }
+            }
+            
+            // 繪製玩家本體
+            const playerX = player.x * CELL_SIZE + CELL_SIZE / 2;
+            const playerY = player.y * CELL_SIZE + CELL_SIZE / 2;
+            
+            ctx.shadowColor = 'rgba(200, 0, 200, 0.6)';
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = 'rgba(200, 0, 200, 0.9)';
+            ctx.beginPath();
+            ctx.arc(playerX, playerY, CELL_SIZE / 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            
+            // 繪製拉普拉斯之眼道具
+            for (const eye of laplaceEyes) {
+                const eyeKey = `${eye.x},${eye.y}`;
+                // 只繪製可見的道具
+                if (visibleCells.has(eyeKey)) {
+                    const eyeX = eye.x * CELL_SIZE + CELL_SIZE / 2;
+                    const eyeY = eye.y * CELL_SIZE + CELL_SIZE / 2;
+                    
+                    // 繪製發光的眼睛效果
+                    ctx.shadowColor = 'rgba(100, 200, 255, 0.8)';
+                    ctx.shadowBlur = 15;
+                    
+                    // 外圈
+                    ctx.strokeStyle = 'rgba(100, 200, 255, 0.9)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(eyeX, eyeY, CELL_SIZE / 3, 0, Math.PI * 2);
+                    ctx.stroke();
+                    
+                    // 內核
+                    ctx.fillStyle = 'rgba(150, 220, 255, 0.95)';
+                    ctx.beginPath();
+                    ctx.arc(eyeX, eyeY, CELL_SIZE / 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.shadowBlur = 0;
+                }
+            }
+            
+            // 如果命運效果啟動，顯示視覺效果
+            if (destinyEffect) {
+                // 全屏發光邊框
+                ctx.strokeStyle = 'rgba(100, 200, 255, 0.4)';
+                ctx.lineWidth = 4;
+                ctx.shadowColor = 'rgba(100, 200, 255, 0.6)';
+                ctx.shadowBlur = 20;
+                ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+                ctx.shadowBlur = 0;
+                
+                // 顯示剩餘時間
+                const remainingTime = Math.ceil((destinyEndTime - Date.now()) / 1000);
+                if (remainingTime > 0) {
+                    ctx.font = 'bold 16px Orbitron';
+                    ctx.fillStyle = 'rgba(100, 200, 255, 0.9)';
+                    ctx.textAlign = 'center';
+                    ctx.shadowColor = 'rgba(100, 200, 255, 0.8)';
+                    ctx.shadowBlur = 10;
+                    ctx.fillText(`命運: ${remainingTime}s`, canvas.width / 2, 20);
+                    ctx.shadowBlur = 0;
+                }
+            }
+            
+            // 如果知識之重效果啟動，顯示視覺效果
+            if (knowledgeBurdenEffect) {
+                // 全屏暗紅色邊框
+                ctx.strokeStyle = 'rgba(200, 50, 50, 0.5)';
+                ctx.lineWidth = 4;
+                ctx.shadowColor = 'rgba(200, 50, 50, 0.7)';
+                ctx.shadowBlur = 20;
+                ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+                ctx.shadowBlur = 0;
+                
+                // 顯示剩餘時間
+                const remainingTime = Math.ceil((knowledgeBurdenEndTime - Date.now()) / 1000);
+                if (remainingTime > 0) {
+                    ctx.font = 'bold 16px Orbitron';
+                    ctx.fillStyle = 'rgba(200, 80, 80, 0.9)';
+                    ctx.textAlign = 'center';
+                    ctx.shadowColor = 'rgba(200, 50, 50, 0.8)';
+                    ctx.shadowBlur = 10;
+                    ctx.fillText(`知識之重: ${remainingTime}s`, canvas.width / 2, 40);
+                    ctx.shadowBlur = 0;
+                }
+            }
+        }
+        
+        // 計算可見格子（射線追蹤 + 方向性視野）
+        function calculateVisibleCells() {
+            const visible = new Set();
+            const px = player.x;
+            const py = player.y;
+            
+            // 玩家當前位置永遠可見
+            visible.add(`${px},${py}`);
+            
+            // 命運效果或明鏡模式：無限視野，可穿透牆壁
+            if (destinyEffect || mirrorMode) {
+                for (let y = 0; y < MAZE_SIZE; y++) {
+                    for (let x = 0; x < MAZE_SIZE; x++) {
+                        visible.add(`${x},${y}`);
+                    }
+                }
+                return visible;
+            }
+            
+            // 根據朝向決定前方、側面方向
+            const facingDirs = [
+                { x: 0, y: -1 }, // 0: 上
+                { x: 1, y: 0 },  // 1: 右
+                { x: 0, y: 1 },  // 2: 下
+                { x: -1, y: 0 }  // 3: 左
+            ];
+            
+            const forwardDir = facingDirs[player.facing];
+            const leftDir = facingDirs[(player.facing + 3) % 4];
+            const rightDir = facingDirs[(player.facing + 1) % 4];
+            const backDir = facingDirs[(player.facing + 2) % 4];
+            
+            // 前方視野（射線追蹤）
+            castRays(px, py, forwardDir, FORWARD_VIEW_RANGE, visible);
+            
+            // 側面視野（僅1格）
+            castRays(px, py, leftDir, SIDE_VIEW_RANGE, visible);
+            castRays(px, py, rightDir, SIDE_VIEW_RANGE, visible);
+            
+            // 後方視野（僅1格）
+            castRays(px, py, backDir, SIDE_VIEW_RANGE, visible);
+            
+            return visible;
+        }
+        
+        // 射線追蹤函數
+        function castRays(startX, startY, direction, maxDist, visibleSet) {
+            // 主射線（正前方）
+            castSingleRay(startX, startY, direction.x, direction.y, maxDist, visibleSet);
+            
+            // 如果視野範圍大於1，添加側邊射線以擴大視野扇形
+            if (maxDist > 1) {
+                // 左側射線
+                if (direction.x !== 0) {
+                    castSingleRay(startX, startY, direction.x, direction.y - 0.5, maxDist - 0.5, visibleSet);
+                    castSingleRay(startX, startY, direction.x, direction.y + 0.5, maxDist - 0.5, visibleSet);
+                } else {
+                    castSingleRay(startX, startY, direction.x - 0.5, direction.y, maxDist - 0.5, visibleSet);
+                    castSingleRay(startX, startY, direction.x + 0.5, direction.y, maxDist - 0.5, visibleSet);
+                }
+            }
+        }
+        
+        function castSingleRay(startX, startY, dx, dy, maxDist, visibleSet) {
+            let currentX = startX;
+            let currentY = startY;
+            let distance = 0;
+            
+            while (distance < maxDist) {
+                // 計算下一個位置
+                const nextX = currentX + (dx > 0 ? 1 : dx < 0 ? -1 : 0);
+                const nextY = currentY + (dy > 0 ? 1 : dy < 0 ? -1 : 0);
+                
+                // 檢查邊界
+                if (nextX < 0 || nextX >= MAZE_SIZE || nextY < 0 || nextY >= MAZE_SIZE) {
+                    break;
+                }
+                
+                // 檢查是否有牆阻擋
+                const currentCell = maze[currentY][currentX];
+                let blocked = false;
+                
+                if (dx > 0 && currentCell.right) blocked = true;
+                else if (dx < 0 && currentCell.left) blocked = true;
+                else if (dy > 0 && currentCell.bottom) blocked = true;
+                else if (dy < 0 && currentCell.top) blocked = true;
+                
+                if (blocked) {
+                    break;
+                }
+                
+                // 移動到下一個格子
+                currentX = nextX;
+                currentY = nextY;
+                distance++;
+                
+                visibleSet.add(`${currentX},${currentY}`);
+            }
+        }
+        
+        function movePlayer(direction) {
+            // 根據移動方向自動更新朝向（用於視野系統）
+            if (direction === DIRECTIONS.UP) player.facing = 0;
+            else if (direction === DIRECTIONS.RIGHT) player.facing = 1;
+            else if (direction === DIRECTIONS.DOWN) player.facing = 2;
+            else if (direction === DIRECTIONS.LEFT) player.facing = 3;
+            
+            const newX = player.x + direction.x;
+            const newY = player.y + direction.y;
+            
+            // 檢查邊界
+            if (newX < 0 || newX >= MAZE_SIZE || newY < 0 || newY >= MAZE_SIZE) {
+                drawMaze(); // 即使沒移動也要更新朝向顯示
+                return;
+            }
+            
+            // 檢查牆壁
+            const currentCell = maze[player.y][player.x];
+            
+            if (direction.x === -1 && currentCell.left) {
+                drawMaze(); // 即使沒移動也要更新朝向顯示
+                return;
+            }
+            if (direction.x === 1 && currentCell.right) {
+                drawMaze();
+                return;
+            }
+            if (direction.y === -1 && currentCell.top) {
+                drawMaze();
+                return;
+            }
+            if (direction.y === 1 && currentCell.bottom) {
+                drawMaze();
+                return;
+            }
+            
+            // 移動玩家本體
+            player.x = newX;
+            player.y = newY;
+            moves++;
+            document.getElementById('moves').textContent = moves;
+            
+            // 檢查是否碰到懷疑論
+            if (skeptics.some(s => s.x === player.x && s.y === player.y)) {
+                gameOver();
+                return;
+            }
+            
+            // 不再自動拾取道具，需要按下拾取鍵
+            
+            drawMaze();
+        }
+        
+        // 新增拾取功能
+        function pickupItem() {
+            checkLaplaceEyePickup();
+            checkAnswerPickup();
+        }
+        
+        function victory() {
+            clearInterval(timerInterval);
+            stopQuantumShift();
+            stopLaplaceEyeSpawner();
+            stopAllSkeptics();
+            destinyEffect = false;
+            knowledgeBurdenEffect = false;
+            const finalTime = Math.floor((Date.now() - startTime) / 1000);
+            
+            document.getElementById('finalMoves').textContent = moves;
+            document.getElementById('finalTime').textContent = finalTime;
+            document.querySelector('.victory-message h2').textContent = '✨ 成功脫出！✨';
+            document.getElementById('victoryMessage').classList.remove('hidden');
+        }
+        
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                document.getElementById('time').textContent = elapsed;
+            }, 1000);
+        }
+        
+        function initGame() {
+            // 首先確保canvas大小正確
+            resizeCanvas();
+            
+            // 在中央4x4範圍內隨機選擇初始位置
+            const centerX = Math.floor(MAZE_SIZE / 2);
+            const centerY = Math.floor(MAZE_SIZE / 2);
+            const offsetX = Math.floor(Math.random() * 4) - 2; // -2 to 1
+            const offsetY = Math.floor(Math.random() * 4) - 2; // -2 to 1
+            
+            player = { 
+                x: centerX + offsetX, 
+                y: centerY + offsetY, 
+                facing: 1 
+            }; // 初始朝向右方
+            
+            moves = 0;
+            exploredCells = new Set();
+            exploredCells.add(`${player.x},${player.y}`); // 起點已探索
+            destinyEffect = false;
+            destinyEndTime = null;
+            knowledgeBurdenEffect = false;
+            knowledgeBurdenEndTime = null;
+            
+            // 重置視野範圍
+            FORWARD_VIEW_RANGE = 4;
+            
+            // 重置明鏡模式
+            mirrorMode = false;
+            document.getElementById('mirrorModeIndicator').classList.add('hidden');
+            
+            // 清除所有敵人
+            stopAllSkeptics();
+            
+            document.getElementById('moves').textContent = '0';
+            document.getElementById('time').textContent = '0';
+            document.getElementById('victoryMessage').classList.add('hidden');
+            
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            
+            generateMaze();
+            initAnswers(); // 初始化答案道具
+            initLaplaceEyes(); // 初始化拉普拉斯之眼道具
+            
+            // 使用setTimeout確保所有初始化完成後再繪製
+            setTimeout(() => {
+                drawMaze();
+                startTimer();
+                startQuantumShift(); // 啟動量子隨機機制
+                startLaplaceEyeSpawner(); // 啟動道具生成器
+            }, 50);
+        }
+        
+        // 鍵盤控制
+        document.addEventListener('keydown', (e) => {
+            if (document.getElementById('victoryMessage').classList.contains('hidden')) {
+                switch(e.key) {
+                    // 下方向鍵控制拾取
+                    case 'ArrowDown':
+                        e.preventDefault();
+                        pickupItem();
+                        break;
+                    
+                    // WASD 控制玩家移動
+                    case 'w':
+                    case 'W':
+                        e.preventDefault();
+                        movePlayer(DIRECTIONS.UP);
+                        break;
+                    case 's':
+                    case 'S':
+                        e.preventDefault();
+                        movePlayer(DIRECTIONS.DOWN);
+                        break;
+                    case 'a':
+                    case 'A':
+                        e.preventDefault();
+                        movePlayer(DIRECTIONS.LEFT);
+                        break;
+                    case 'd':
+                    case 'D':
+                        e.preventDefault();
+                        movePlayer(DIRECTIONS.RIGHT);
+                        break;
+                    
+                    // F鍵切換明鏡模式
+                    case 'f':
+                    case 'F':
+                        e.preventDefault();
+                        toggleMirrorMode();
+                        break;
+                }
+            }
+        });
+        
+        // 按鈕事件
+        document.getElementById('newMazeBtn').addEventListener('click', initGame);
+        document.getElementById('playAgainBtn').addEventListener('click', initGame);
+        
+        // 等待DOM完全載入後初始化遊戲
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => {
+                resizeCanvas();
+                initGame();
+            });
+        } else {
+            // DOM已經載入
+            resizeCanvas();
+            initGame();
+        }
+    </script>
+</body>
+</html>
